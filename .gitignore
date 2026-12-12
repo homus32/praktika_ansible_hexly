@@ -1,0 +1,7 @@
+.idea/
+.venv/
+.ansible/
+.cache/
+__pycache__/
+.env
+*.retry
