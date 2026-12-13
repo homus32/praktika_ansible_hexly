@@ -33,12 +33,14 @@
         mode: "0644"
         backup: true
         validate: "nginx -t -c %s"
+      notify: Reload Nginx
     - name: Ensure Nginx is running
       ansible.builtin.service:
         name: nginx
         state: started
         enabled: true
 
+  handlers:
     - name: Reload Nginx
       ansible.builtin.service:
         name: nginx
