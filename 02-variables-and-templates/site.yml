@@ -16,3 +16,20 @@
         owner: root
         group: root
         mode: "0755"
+    - name: Deploy HTML page
+      ansible.builtin.template:
+        src: templates/index.html.j2
+        dest: "{{ root_dir }}/index.html"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Deploy Nginx configuration
+      ansible.builtin.template:
+        src: templates/nginx.conf.j2
+        dest: /etc/nginx/nginx.conf
+        owner: root
+        group: root
+        mode: "0644"
+        backup: true
+        validate: "nginx -t -c %s"
