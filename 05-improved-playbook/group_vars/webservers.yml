@@ -1,0 +1,3 @@
+---
+app_name: "Мой первый сайт Ansible"
+root_dir: "/var/www/ansible-training"

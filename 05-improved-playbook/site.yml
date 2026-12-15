@@ -1,0 +1,98 @@
+---
+- name: Configure web servers
+  hosts: webservers
+  become: true
+
+  vars:
+    packages:
+      - nginx
+      - git
+      - curl
+
+    version_commands:
+      nginx: nginx -v
+      git: git --version
+      curl: curl --version
+
+  tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+      when: ansible_os_family == "Debian"
+
+    - name: Install packages
+      ansible.builtin.package:
+        name: "{{ packages }}"
+        state: present
+
+    - name: Deploy website
+      block:
+        - name: Create website directory
+          ansible.builtin.file:
+            path: "{{ root_dir }}"
+            state: directory
+            owner: root
+            group: root
+            mode: "0755"
+
+        - name: Deploy HTML page
+          ansible.builtin.template:
+            src: templates/index.html.j2
+            dest: "{{ root_dir }}/index.html"
+            owner: root
+            group: root
+            mode: "0644"
+
+        - name: Deploy Nginx configuration
+          ansible.builtin.template:
+            src: templates/nginx.conf.j2
+            dest: /etc/nginx/nginx.conf
+            owner: root
+            group: root
+            mode: "0644"
+            backup: true
+            validate: "nginx -t -c %s"
+          notify: Nginx configuration changed
+
+        - name: Ensure Nginx is running
+          ansible.builtin.service:
+            name: nginx
+            state: started
+            enabled: true
+
+    - name: Apply handlers
+      ansible.builtin.meta: flush_handlers
+
+    - name: Check installed programs
+      ansible.builtin.command: "{{ item.value }}"
+      loop: "{{ version_commands | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      register: versions
+      changed_when: false
+
+    - name: Show versions
+      ansible.builtin.debug:
+        msg: "{{ (item.stdout or item.stderr).splitlines() | first }}"
+      loop: "{{ versions.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+
+    - name: Check website availability
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ nginx_port }}"
+        status_code: 200
+        use_proxy: false
+
+  handlers:
+    - name: Reload Nginx
+      listen: Nginx configuration changed
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
+
+    - name: Report configuration update
+      listen: Nginx configuration changed
+      ansible.builtin.debug:
+        msg: "Nginx configuration updated on {{ inventory_hostname }}"
